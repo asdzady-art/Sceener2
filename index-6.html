@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>מסנן מניות · ארה"ב</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#06061a;color:#dde0ff;font-family:'Sora',sans-serif;direction:rtl;min-height:100vh}
+::-webkit-scrollbar{width:4px;height:4px}::-webkit-scrollbar-thumb{background:#252550;border-radius:4px}
+@keyframes pulse2{0%,100%{opacity:1}50%{opacity:.3}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+#header{background:linear-gradient(135deg,#0a0a28,#130a28);border-bottom:1px solid #1c1c40;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;position:sticky;top:0;z-index:100}
+#dot{width:8px;height:8px;border-radius:50%;background:#39ff98;box-shadow:0 0 8px #39ff98;animation:pulse2 2s infinite;flex-shrink:0}
+#title{font-family:'JetBrains Mono',monospace;font-size:15px;color:#fff;font-weight:700}
+#subtitle{font-size:10px;color:#4a4a80;margin-top:2px}
+.hbtn{border-radius:7px;padding:6px 12px;cursor:pointer;font-size:11px;font-family:inherit;border-width:1px;border-style:solid}
+.hbtn:disabled{opacity:.4;cursor:default}
+#btn-filter{background:#181840;color:#9090ff;border-color:#9090ff40}
+#btn-refresh{background:#0b2a1a;color:#39ff98;border-color:#39ff9840}
+#progress-bar{height:2px;background:#1a1a3a}
+#progress-fill{height:100%;background:#39ff98;width:0%;transition:width .4s ease}
+#list-wrap{overflow-x:auto;overflow-y:auto;height:calc(100vh - 72px);display:none}
+.tbl{width:100%;border-collapse:collapse;min-width:480px}
+.tbl thead{position:sticky;top:0;z-index:10;background:#06061a}
+.tbl th{font-size:9px;color:#3a3a70;font-weight:700;text-transform:uppercase;letter-spacing:.6px;padding:8px 12px;border-bottom:1px solid #181838;white-space:nowrap;text-align:right;cursor:pointer;user-select:none}
+.tbl th:hover{color:#8080c0}
+.tbl th.asc::after{content:" ↑";color:#39ff98}
+.tbl th.desc::after{content:" ↓";color:#39ff98}
+.tbl td{padding:9px 12px;border-bottom:1px solid #0c0c22;white-space:nowrap;vertical-align:middle}
+.main-row{cursor:pointer;animation:fadeUp .25s ease both}
+.main-row:hover td{background:#0f0f28}
+.main-row.open td{background:#0d0d24}
+.sym{font-family:'JetBrains Mono',monospace;font-size:12px;color:#fff;font-weight:700}
+.cname{font-size:9px;color:#4a4a78;margin-top:1px;max-width:110px;overflow:hidden;text-overflow:ellipsis}
+.expand-btn{background:#181840;border:1px solid #2a2a60;color:#8080c0;border-radius:6px;padding:3px 9px;cursor:pointer;font-size:11px;font-family:inherit}
+.expand-btn.open{background:#1a1a50;color:#39ff98;border-color:#39ff9840}
+.expand-row{display:none}
+.expand-row.show{display:table-row;animation:fadeUp .2s ease}
+.expand-cell{padding:0!important;border-bottom:2px solid #1c1c40!important}
+.expand-inner{padding:14px;background:#080820;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ekpi-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;grid-column:1/-1}
+.ekpi{background:#0c0c28;border-radius:8px;padding:8px 10px;border:1px solid #1c1c3c}
+.ekpi-l{font-size:8px;color:#4a4a80;margin-bottom:3px;text-transform:uppercase;letter-spacing:.4px}
+.ekpi-v{font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:700}
+.chart-wrap{background:#0a0a22;border-radius:8px;padding:10px;border:1px solid #181838}
+.chart-wrap.full{grid-column:1/-1}
+.chart-title{font-size:9px;color:#6060a0;margin-bottom:6px}
+.dtable{width:100%;border-collapse:collapse;font-size:9px;margin-top:6px}
+.dtable th{color:#3a3a70;padding:3px 5px;text-align:right;border-bottom:1px solid #181838;font-weight:600}
+.dtable td{padding:3px 5px;text-align:right}
+.td-y{color:#7070a0;font-family:'JetBrains Mono',monospace}
+.td-r{color:#b0b0d0}.td-o{color:#39ff98}.td-m{color:#9090e0}.td-c{color:#e0c000}
+#err-msg{padding:24px;color:#ff6b6b;text-align:center;font-size:13px;display:none}
+#loading-msg{padding:50px;text-align:center;color:#4a4a80}
+#loading-icon{font-size:32px;animation:pulse2 1s infinite;display:block;margin-bottom:10px}
+#loading-detail{font-size:11px;color:#3a3a60;margin-top:6px}
+#overlay{position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:200;display:none;align-items:center;justify-content:center}
+#overlay.show{display:flex}
+#modal{background:#0d0d28;border:1px solid #2a2a58;border-radius:14px;padding:22px;width:310px;animation:fadeUp .2s ease;max-height:92vh;overflow-y:auto}
+#modal h3{font-family:'JetBrains Mono',monospace;font-size:14px;color:#fff;margin-bottom:16px}
+.frow{margin-bottom:10px}
+.flabel{font-size:10px;color:#6060a0;display:block;margin-bottom:2px}
+.fwrap{display:flex;gap:5px;align-items:center}
+.finput{background:#181838;border:1px solid #2c2c58;border-radius:6px;padding:6px 8px;color:#e0e0ff;width:100%;font-size:13px;font-family:inherit}
+.finput:focus{outline:none;border-color:#5050ff}
+.fsuffix{color:#4a4a80;font-size:11px;min-width:14px}
+#mbtns{display:flex;gap:8px;margin-top:16px}
+.mbtn{border-radius:7px;padding:8px 0;cursor:pointer;font-size:12px;font-family:inherit;border-width:1px;border-style:solid;flex:1}
+#btn-apply{background:#1a3a2a;color:#39ff98;border-color:#39ff9840;font-weight:600}
+#btn-cancel{background:#1c1c40;color:#9090ff;border-color:#9090ff40}
+#btn-reset{margin-top:7px;width:100%;background:none;border:none;color:#4a4a80;cursor:pointer;font-size:10px;padding:3px}
+</style>
+</head>
+<body>
+<div id="header">
+  <div style="display:flex;align-items:center;gap:10px">
+    <div id="dot"></div>
+    <div><div id="title">מסנן מניות · ארה"ב</div><div id="subtitle">מתחיל...</div></div>
+  </div>
+  <div style="display:flex;gap:8px">
+    <button class="hbtn" id="btn-filter">⚙ פרמטרים</button>
+    <button class="hbtn" id="btn-refresh">↻ רענן</button>
+  </div>
+</div>
+<div id="progress-bar"><div id="progress-fill"></div></div>
+<div id="err-msg"></div>
+<div id="loading-msg"><span id="loading-icon">◎</span><div>טוען מניות...</div><div id="loading-detail"></div></div>
+<div id="list-wrap">
+  <table class="tbl">
+    <thead>
+      <tr>
+        <th data-col="symbol">סימול</th>
+        <th data-col="price">מחיר</th>
+        <th data-col="ret1y" class="desc">תשואה 12M</th>
+        <th data-col="pe">P/E</th>
+        <th data-col="pfcf">P/FCF</th>
+        <th data-col="div">דיבידנד</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody id="stock-list"></tbody>
+  </table>
+</div>
+
+<div id="overlay">
+  <div id="modal">
+    <h3>⚙ עריכת פרמטרים</h3>
+    <div class="frow"><label class="flabel">שווי שוק מינימלי ($M)</label><div class="fwrap"><input class="finput" id="f-mktcap" type="number"/><span class="fsuffix">M</span></div></div>
+    <div class="frow"><label class="flabel">מכפיל רווח (P/E) – מקסימום</label><div class="fwrap"><input class="finput" id="f-pe" type="number"/><span class="fsuffix">×</span></div></div>
+    <div class="frow"><label class="flabel">מכפיל תזרים (P/FCF) – מקסימום</label><div class="fwrap"><input class="finput" id="f-pfcf" type="number"/><span class="fsuffix">×</span></div></div>
+    <div class="frow"><label class="flabel">תשואת דיבידנד – מינימום</label><div class="fwrap"><input class="finput" id="f-div" type="number"/><span class="fsuffix">%</span></div></div>
+    <div class="frow"><label class="flabel">מרווח תפעולי – מינימום</label><div class="fwrap"><input class="finput" id="f-opm" type="number"/><span class="fsuffix">%</span></div></div>
+    <div class="frow"><label class="flabel">מרווח רווח שולי – מינימום</label><div class="fwrap"><input class="finput" id="f-npm" type="number"/><span class="fsuffix">%</span></div></div>
+    <div id="mbtns">
+      <button class="mbtn" id="btn-apply">החל</button>
+      <button class="mbtn" id="btn-cancel">ביטול</button>
+    </div>
+    <button id="btn-reset">↺ איפוס לברירת מחדל</button>
+  </div>
+</div>
+
+<script>
+const RK = "f4cf717b05msh23c8009c3d64df1p1db176jsndd16036f0eb0";
+const RH = "apidojo-yahoo-finance-v1.p.rapidapi.com";
+const HD = { "x-rapidapi-key": RK, "x-rapidapi-host": RH };
+const DEFAULTS = { mktcap:300, pe:15, pfcf:15, div:3, opm:10, npm:10 };
+let filters = {...DEFAULTS};
+let results = [], cache = {}, sortCol="ret1y", sortDir=-1, openSym=null, exCharts={};
+
+const $ = id => document.getElementById(id);
+const fmt = (n,d=1) => {
+  if(n==null||isNaN(n)) return "—";
+  const a=Math.abs(n);
+  if(a>=1e9) return `$${(n/1e9).toFixed(d)}B`;
+  if(a>=1e6) return `$${(n/1e6).toFixed(d)}M`;
+  return `$${Number(n).toFixed(d)}`;
+};
+const pct = n => (n==null||isNaN(n))?"—":`${Number(n).toFixed(2)}%`;
+const setP = p => $("progress-fill").style.width=p+"%";
+const getV = o => o?.raw??null;
+
+async function yGet(path, params={}) {
+  const url = new URL(`https://${RH}${path}`);
+  Object.entries(params).forEach(([k,v])=>url.searchParams.set(k,v));
+  const r = await fetch(url, {headers:HD});
+  if(!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json();
+}
+
+const STOCKS = [
+  "T","VZ","MO","PM","CVX","XOM","COP","PSX","MPC","VLO","OKE","KMI","WMB","ET","EPD","MPLX",
+  "DUK","SO","NEE","AEP","ETR","PPL","FE","EIX","ES","XEL","CMS","NI","ATO","WEC","LNT","EVRG","PNW","NWE",
+  "JPM","BAC","WFC","C","USB","PNC","TFC","CFG","RF","HBAN","MTB","KEY","FITB","ZION","CMA",
+  "AFL","MET","PRU","LNC","UNM","PFG","CINF","CB","TRV","ALL","AIG","HIG","GL","ORI",
+  "BEN","IVZ","TROW","STT","BLK","AMP","FII",
+  "JNJ","PFE","ABBV","MRK","BMY","AMGN","GILD","CVS","CAH","MCK","ABC","WBA",
+  "KO","PEP","PG","GIS","K","CPB","CAG","SJM","HRL","MKC","CLX","CL","KMB",
+  "EMR","HON","PH","ITW","DOV","ETN","CAT","DE","CMI","LMT","RTX","NOC","GD",
+  "IBM","CSCO","INTC","QCOM","TXN","AVGO","MSI","GLW","HPQ","HPE",
+  "O","NNN","WPC","STAG","MAIN",
+  "DOW","LYB","PPG","NUE","STLD","RS","IP","PKG",
+];
+
+async function runScreener() {
+  $("btn-refresh").disabled=true;
+  $("loading-msg").style.display="block";
+  $("err-msg").style.display="none";
+  $("list-wrap").style.display="none";
+  $("subtitle").textContent="טוען...";
+  setP(5); cache={}; results=[]; openSym=null;
+
+  try {
+    // 1. Batch quotes
+    $("loading-detail").textContent="שלב 1 — נתוני מחיר...";
+    const uniq=[...new Set(STOCKS)];
+    let allQ=[];
+    for(let i=0;i<uniq.length;i+=10){
+      try{
+        const d=await yGet("/market/v2/get-quotes",{region:"US",symbols:uniq.slice(i,i+10).join(",")});
+        allQ=allQ.concat(d?.quoteResponse?.result||[]);
+      }catch(e){}
+      setP(5+Math.round(i/uniq.length*30));
+    }
+
+    // Basic filter
+    let passing=allQ.filter(q=>{
+      if(!q.regularMarketPrice||q.regularMarketPrice<1) return false;
+      if((q.marketCap||0)<filters.mktcap*1e6) return false;
+      if(!q.trailingPE||q.trailingPE<=0||q.trailingPE>filters.pe) return false;
+      if(((q.trailingAnnualDividendYield||0)*100)<filters.div) return false;
+      return true;
+    });
+
+    setP(35);
+    $("loading-detail").textContent=`שלב 2 — בודק ${passing.length} מניות...`;
+
+    // 2. Fetch summary + historical for each
+    const detailed=[];
+    for(let i=0;i<passing.length;i++){
+      const s=passing[i];
+      setP(35+Math.round(i/Math.max(passing.length,1)*55));
+      $("loading-detail").textContent=`בודק ${s.symbol} (${i+1}/${passing.length})...`;
+      try{
+        // Get summary for margins/FCF
+        const [sum, hist] = await Promise.all([
+          yGet("/stock/v2/get-summary",{symbol:s.symbol,region:"US",modules:"financialData,defaultKeyStatistics"}),
+          yGet("/stock/v3/get-historical-data",{symbol:s.symbol,region:"US"})
+        ]);
+        cache[s.symbol]={sum, hist};
+
+        const fin=sum?.financialData||{};
+        const opm=getV(fin.operatingMargins);
+        const npm=getV(fin.profitMargins);
+        const fcf=getV(fin.freeCashflow);
+        const pfcf=(fcf&&s.marketCap&&fcf>0)?s.marketCap/fcf:null;
+
+        if(opm!=null&&opm*100<filters.opm) continue;
+        if(npm!=null&&npm*100<filters.npm) continue;
+        if(pfcf!=null&&pfcf>filters.pfcf)  continue;
+
+        // 1Y return: calculate from historical prices
+        const prices=(hist?.prices||[]).filter(p=>p.close).sort((a,b)=>b.date-a.date);
+        const priceNow=prices[0]?.close||s.regularMarketPrice;
+        const oneYearAgo=Date.now()/1000 - 365*86400;
+        // Find closest price to 1 year ago
+        const old=prices.reduce((best,p)=>{
+          if(!best) return p;
+          return Math.abs(p.date-oneYearAgo)<Math.abs(best.date-oneYearAgo)?p:best;
+        },null);
+        const ret1y=(old&&old.close&&priceNow)?(priceNow-old.close)/old.close:null;
+
+        detailed.push({...s,_opm:opm,_npm:npm,_pfcf:pfcf,_ret1y:ret1y});
+      }catch(e){
+        detailed.push({...s,_opm:null,_npm:null,_pfcf:null,_ret1y:null});
+      }
+    }
+
+    setP(92);
+    results=detailed;
+    sortResults();
+    setP(100);
+    renderTable();
+    $("subtitle").textContent=`עודכן ${new Date().toLocaleTimeString("he-IL")} · ${results.length} מניות`;
+    $("loading-msg").style.display="none";
+    $("list-wrap").style.display="block";
+    setTimeout(()=>setP(0),800);
+
+  }catch(e){
+    $("err-msg").textContent="שגיאה: "+e.message;
+    $("err-msg").style.display="block";
+    $("loading-msg").style.display="none";
+    setP(0);
+  }
+  $("btn-refresh").disabled=false;
+}
+
+function sortResults(){
+  results.sort((a,b)=>{
+    let va,vb;
+    switch(sortCol){
+      case "symbol": va=a.symbol||"";vb=b.symbol||"";return sortDir*(va<vb?-1:va>vb?1:0);
+      case "price":  va=a.regularMarketPrice||0;vb=b.regularMarketPrice||0;break;
+      case "ret1y":  va=a._ret1y??-99;vb=b._ret1y??-99;break;
+      case "pe":     va=a.trailingPE||999;vb=b.trailingPE||999;break;
+      case "pfcf":   va=a._pfcf??999;vb=b._pfcf??999;break;
+      case "div":    va=a.trailingAnnualDividendYield||0;vb=b.trailingAnnualDividendYield||0;break;
+      default: return 0;
+    }
+    return sortDir*(vb-va);
+  });
+}
+
+function renderTable(){
+  document.querySelectorAll(".tbl th[data-col]").forEach(th=>{
+    th.classList.remove("asc","desc");
+    if(th.dataset.col===sortCol) th.classList.add(sortDir===-1?"desc":"asc");
+  });
+  const tbody=$("stock-list");
+  tbody.innerHTML="";
+  results.forEach((s,i)=>{
+    const price=s.regularMarketPrice;
+    const pe=s.trailingPE;
+    const pfcf=s._pfcf;
+    const dy=s.trailingAnnualDividendYield?(s.trailingAnnualDividendYield*100):null;
+    const ret=s._ret1y;
+    const rc=ret==null?"#7070a0":ret>=0?"#39ff98":"#ff6060";
+
+    const tr=document.createElement("tr");
+    tr.className="main-row"+(openSym===s.symbol?" open":"");
+    tr.style.animationDelay=`${i*0.01}s`;
+    tr.innerHTML=`
+      <td><div class="sym">${s.symbol}</div><div class="cname">${(s.shortName||"").slice(0,15)}</div></td>
+      <td style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#e0e0ff">${price?`$${price.toFixed(2)}`:"—"}</td>
+      <td style="font-size:12px;color:${rc};font-family:'JetBrains Mono',monospace;font-weight:600">${ret!=null?(ret>=0?"+":"")+pct(ret*100):"—"}</td>
+      <td style="font-size:11px;color:${pe&&pe<10?"#39ff98":"#c0c0f0"}">${pe?.toFixed(1)||"—"}</td>
+      <td style="font-size:11px;color:#d0c0ff">${pfcf!=null?pfcf.toFixed(1)+"×":"—"}</td>
+      <td style="font-size:11px;color:#ffd700">${dy!=null?dy.toFixed(2)+"%":"—"}</td>
+      <td><button class="expand-btn${openSym===s.symbol?" open":""}">${openSym===s.symbol?"▲":"▼"}</button></td>`;
+
+    const exTr=document.createElement("tr");
+    exTr.className="expand-row"+(openSym===s.symbol?" show":"");
+    exTr.innerHTML=`<td class="expand-cell" colspan="7"><div class="expand-inner" id="ex-${s.symbol}"><div style="color:#4a4a80;font-size:11px;text-align:center;grid-column:1/-1;padding:20px">טוען...</div></div></td>`;
+
+    tr.querySelector(".expand-btn").addEventListener("click",e=>{e.stopPropagation();toggle(s);});
+    tr.addEventListener("click",()=>toggle(s));
+    tbody.appendChild(tr);
+    tbody.appendChild(exTr);
+    if(openSym===s.symbol) renderExpand(s);
+  });
+}
+
+function toggle(s){
+  Object.values(exCharts).forEach(c=>c&&c.destroy()); exCharts={};
+  openSym=openSym===s.symbol?null:s.symbol;
+  renderTable();
+}
+
+async function renderExpand(s){
+  const el=document.getElementById(`ex-${s.symbol}`);
+  if(!el) return;
+  try{
+    let c=cache[s.symbol];
+    if(!c){
+      const [sum,hist]=await Promise.all([
+        yGet("/stock/v2/get-summary",{symbol:s.symbol,region:"US",modules:"financialData,defaultKeyStatistics,incomeStatementHistory,cashflowStatementHistory,summaryProfile,summaryDetail,price"}),
+        yGet("/stock/v3/get-historical-data",{symbol:s.symbol,region:"US"})
+      ]);
+      c={sum,hist}; cache[s.symbol]=c;
+    } else if(c.sum && !c.sum.incomeStatementHistory) {
+      // Re-fetch with full modules
+      const [sum,hist]=await Promise.all([
+        yGet("/stock/v2/get-summary",{symbol:s.symbol,region:"US",modules:"financialData,incomeStatementHistory,cashflowStatementHistory,summaryProfile,summaryDetail,price"}),
+        c.hist || yGet("/stock/v3/get-historical-data",{symbol:s.symbol,region:"US"})
+      ]);
+      c={sum,hist}; cache[s.symbol]=c;
+    }
+
+    const sum=c.sum, hist=c.hist;
+    const fin=sum?.financialData||{};
+    const sd=sum?.summaryDetail||{};
+    const profile=sum?.summaryProfile||{};
+    const histPts=(hist?.prices||[]).filter(p=>p.close).sort((a,b)=>a.date-b.date).slice(-252);
+
+    // Income & cashflow
+    const incArr=(sum?.incomeStatementHistory?.incomeStatementHistory||[]).slice(0,5).reverse();
+    const cfArr=(sum?.cashflowStatementHistory?.cashflowStatements||[]).slice(0,5).reverse();
+
+    const opm=getV(fin.operatingMargins);
+    const npm=getV(fin.profitMargins);
+    const dy=getV(sd.dividendYield)||s.trailingAnnualDividendYield;
+    const pfcf=s._pfcf;
+    const ret=s._ret1y;
+    const chg=s.regularMarketChangePercent;
+
+    el.innerHTML=`
+      <div class="ekpi-grid">
+        ${[
+          {l:"מחיר",        v:s.regularMarketPrice?`$${s.regularMarketPrice.toFixed(2)}`:"—",c:"#fff"},
+          {l:"שינוי יומי",  v:chg!=null?(chg>=0?"+":"")+pct(chg):"—",                        c:(chg||0)>=0?"#39ff98":"#ff6060"},
+          {l:"תשואה 12M",  v:ret!=null?(ret>=0?"+":"")+pct(ret*100):"—",                     c:(ret||0)>=0?"#39ff98":"#ff6060"},
+          {l:"P/E",         v:s.trailingPE?.toFixed(1)||"—",                                  c:"#a0a0ff"},
+          {l:"P/FCF",       v:pfcf!=null?pfcf.toFixed(1)+"×":"—",                            c:"#d0c0ff"},
+          {l:"דיבידנד",     v:dy!=null?pct(dy*100):"—",                                      c:"#ffd700"},
+          {l:"מרווח תפעולי",v:opm!=null?pct(opm*100):"—",                                   c:"#39ff98"},
+          {l:"מרווח שולי",  v:npm!=null?pct(npm*100):"—",                                   c:"#a0d0ff"},
+          {l:"שווי שוק",    v:fmt(s.marketCap),                                               c:"#e0c000"},
+        ].map(k=>`<div class="ekpi"><div class="ekpi-l">${k.l}</div><div class="ekpi-v" style="color:${k.c}">${k.v}</div></div>`).join("")}
+      </div>
+
+      ${histPts.length?`<div class="chart-wrap full"><div class="chart-title">גרף מניה — 12 חודשים</div><canvas id="ec-p-${s.symbol}" height="110"></canvas></div>`:""}
+
+      ${incArr.length?`<div class="chart-wrap">
+        <div class="chart-title">הכנסות ורווח תפעולי — 5 שנים</div>
+        <canvas id="ec-r-${s.symbol}" height="120"></canvas>
+        <table class="dtable"><thead><tr><th>שנה</th><th>הכנסות</th><th>רווח תפ'</th><th>מרווח</th></tr></thead><tbody>
+        ${incArr.map(y=>{const rev=getV(y.totalRevenue),op=getV(y.operatingIncome)||getV(y.ebit);return`<tr><td class="td-y">${y.endDate?.fmt?.slice(0,4)||"—"}</td><td class="td-r">${fmt(rev)}</td><td class="td-o">${fmt(op)}</td><td class="td-m">${rev&&op?pct(op/rev*100):"—"}</td></tr>`;}).join("")}
+        </tbody></table></div>`:"<div style='background:#0a0a22;border-radius:8px;padding:14px;border:1px solid #181838;font-size:10px;color:#4a4a80;text-align:center'>אין נתוני הכנסות</div>"}
+
+      ${cfArr.length?`<div class="chart-wrap">
+        <div class="chart-title">תזרים שוטף — 5 שנים</div>
+        <canvas id="ec-c-${s.symbol}" height="120"></canvas>
+        <table class="dtable"><thead><tr><th>שנה</th><th>תזרים שוטף</th></tr></thead><tbody>
+        ${cfArr.map(y=>`<tr><td class="td-y">${y.endDate?.fmt?.slice(0,4)||"—"}</td><td class="td-c">${fmt(getV(y.totalCashFromOperatingActivities))}</td></tr>`).join("")}
+        </tbody></table></div>`:"<div style='background:#0a0a22;border-radius:8px;padding:14px;border:1px solid #181838;font-size:10px;color:#4a4a80;text-align:center'>אין נתוני תזרים</div>"}
+
+      ${profile.longBusinessSummary?`<div style="grid-column:1/-1;background:#0a0a22;border-radius:8px;padding:10px;border:1px solid #181838"><div style="font-size:8px;color:#4a4a80;margin-bottom:4px;text-transform:uppercase">אודות החברה</div><div style="font-size:10px;color:#7070a0;line-height:1.7">${profile.longBusinessSummary.slice(0,450)}...</div></div>`:""}
+    `;
+
+    // Charts
+    if(histPts.length){
+      exCharts.p=new Chart(document.getElementById(`ec-p-${s.symbol}`).getContext("2d"),{
+        type:"line",
+        data:{labels:histPts.map(d=>new Date(d.date*1000).toLocaleDateString("he-IL",{month:"2-digit",day:"2-digit"})),
+              datasets:[{data:histPts.map(d=>d.close),borderColor:"#39ff98",borderWidth:1.5,pointRadius:0,tension:.3,fill:false}]},
+        options:{responsive:true,plugins:{legend:{display:false}},scales:{
+          x:{ticks:{color:"#404070",font:{size:7},maxTicksLimit:8},grid:{color:"#141430"}},
+          y:{ticks:{color:"#404070",font:{size:7},callback:v=>`$${v}`},grid:{color:"#141430"}}
+        }}
+      });
+    }
+    if(incArr.length){
+      const rd=incArr.map(y=>({y:y.endDate?.fmt?.slice(0,4),r:getV(y.totalRevenue),o:getV(y.operatingIncome)||getV(y.ebit)}));
+      exCharts.r=new Chart(document.getElementById(`ec-r-${s.symbol}`).getContext("2d"),{
+        type:"bar",
+        data:{labels:rd.map(x=>x.y),datasets:[
+          {label:"הכנסות",data:rd.map(x=>x.r),backgroundColor:"#3a3aee",borderRadius:3},
+          {label:"רווח תפ'",data:rd.map(x=>x.o),backgroundColor:"#39ff98",borderRadius:3}
+        ]},
+        options:{responsive:true,plugins:{legend:{labels:{color:"#8080b0",font:{size:9}}}},scales:{
+          x:{ticks:{color:"#505080",font:{size:8}},grid:{color:"#141430"}},
+          y:{ticks:{color:"#404070",font:{size:7},callback:v=>fmt(v,0)},grid:{color:"#141430"}}
+        }}
+      });
+    }
+    if(cfArr.length){
+      const cd=cfArr.map(y=>({y:y.endDate?.fmt?.slice(0,4),c:getV(y.totalCashFromOperatingActivities)}));
+      exCharts.c=new Chart(document.getElementById(`ec-c-${s.symbol}`).getContext("2d"),{
+        type:"bar",
+        data:{labels:cd.map(x=>x.y),datasets:[{label:"תזרים שוטף",data:cd.map(x=>x.c),backgroundColor:"#e0c000",borderRadius:3}]},
+        options:{responsive:true,plugins:{legend:{labels:{color:"#8080b0",font:{size:9}}}},scales:{
+          x:{ticks:{color:"#505080",font:{size:8}},grid:{color:"#141430"}},
+          y:{ticks:{color:"#404070",font:{size:7},callback:v=>fmt(v,0)},grid:{color:"#141430"}}
+        }}
+      });
+    }
+  }catch(e){
+    if(el) el.innerHTML=`<div style="color:#ff6060;font-size:11px;text-align:center;grid-column:1/-1;padding:16px">שגיאה: ${e.message}</div>`;
+  }
+}
+
+document.querySelectorAll(".tbl th[data-col]").forEach(th=>{
+  th.addEventListener("click",()=>{
+    if(sortCol===th.dataset.col) sortDir*=-1;
+    else{sortCol=th.dataset.col;sortDir=-1;}
+    sortResults(); renderTable();
+  });
+});
+
+$("btn-filter").addEventListener("click",()=>{
+  $("f-mktcap").value=filters.mktcap;$("f-pe").value=filters.pe;
+  $("f-pfcf").value=filters.pfcf;$("f-div").value=filters.div;
+  $("f-opm").value=filters.opm;$("f-npm").value=filters.npm;
+  $("overlay").classList.add("show");
+});
+$("btn-cancel").addEventListener("click",()=>$("overlay").classList.remove("show"));
+$("overlay").addEventListener("click",e=>{if(e.target===$("overlay"))$("overlay").classList.remove("show");});
+$("btn-reset").addEventListener("click",()=>{
+  $("f-mktcap").value=DEFAULTS.mktcap;$("f-pe").value=DEFAULTS.pe;
+  $("f-pfcf").value=DEFAULTS.pfcf;$("f-div").value=DEFAULTS.div;
+  $("f-opm").value=DEFAULTS.opm;$("f-npm").value=DEFAULTS.npm;
+});
+$("btn-apply").addEventListener("click",()=>{
+  filters.mktcap=parseFloat($("f-mktcap").value)||0;
+  filters.pe=parseFloat($("f-pe").value)||0;
+  filters.pfcf=parseFloat($("f-pfcf").value)||0;
+  filters.div=parseFloat($("f-div").value)||0;
+  filters.opm=parseFloat($("f-opm").value)||0;
+  filters.npm=parseFloat($("f-npm").value)||0;
+  $("overlay").classList.remove("show");
+  runScreener();
+});
+$("btn-refresh").addEventListener("click",runScreener);
+runScreener();
+</script>
+</body>
+</html>
